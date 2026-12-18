@@ -72,4 +72,6 @@ If the relevant area heading exists, append the new `##` section there. Otherwis
 
 - Keep entries brief and skimmable.
 - Prefer concrete paths and commands over vague summaries.
+- Before copying paths into daily or durable notes, replace the user's home directory with `~`, as in `~/.local/bin/node`. Keep system paths such as `/opt/homebrew/bin/node` intact.
+- Name the repository separately from the relative path, as in `home/assets.nix` in `nix-home`. Fleet's sensitive-string check treats an embedded `/home/` as a user directory.
 - Include only scrubbed details needed for future restoration.
