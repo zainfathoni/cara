@@ -1,6 +1,6 @@
 ---
 name: managing-dev-environments
-description: Prepares, checks, and releases development runtimes and task-owned browser sessions. Use for development-runtime setup, read-only status, or explicitly authorized runtime/browser teardown.
+description: Prepares, checks, and releases development runtimes, simulators, build output, and task-owned browser sessions. Use before a heavy local build, test run, or simulator on a shared machine, for development-runtime setup or read-only status, or for explicitly authorized teardown.
 ---
 
 # Managing Development Environments
@@ -18,6 +18,7 @@ Inspect and record the following for resource types present and relevant to the 
 - Exact repository/worktree, revision and dirty state, target environment, and intended browser surface.
 - Existing runtime services, actual source mounts (including workers), ports, and persistent volumes.
 - Host-side servers such as Storybook or Vite, with their owning task and service/process identity.
+- Simulators, DerivedData folders, and build worktrees that this task created or booted.
 - Task-owned browser pages or isolated profiles, and any other active consumers of the runtime.
 - Which resources predated this task, which it creates, and which must remain running.
 
@@ -26,6 +27,14 @@ A worktree is not proof of runtime isolation. Before switching source or stoppin
 **Complete when:** the operation, allowed effects, resource ownership, and lifecycle commands needed for the requested resource types are known. For status-only requests, report the inventory and stop here.
 
 ## 2. Prepare and verify (setup only)
+
+Several agents share each machine. Before a heavy local build, full test suite, container stack, or simulator, run [`scripts/check-headroom.sh`](scripts/check-headroom.sh) on the machine that will do the work. If it prints `NOT READY`, use another machine or an orb, wait for the running build, or ask the user what to free. Do not delete files or stop processes that this task does not own to make room.
+
+For Xcode work, reuse what exists before you create more:
+
+- Boot one existing simulator per OS version. Create a named simulator only when the test needs isolated data.
+- Use one checkout and one DerivedData folder per repository. To verify another commit, switch a clean verification checkout to it instead of adding a worktree with its own `-derivedDataPath`.
+- Shut down each simulator this task booted when its tests end. A booted simulator keeps using CPU and memory. This step needs no separate release request.
 
 Reuse a healthy runtime serving the intended source. Otherwise run the documented startup command within the authorized scope, from the exact workdir and with the correct project configuration. Preserve existing data and unrelated services.
 
@@ -44,8 +53,9 @@ Perform only actions for resources included in the authorized release scope. Ski
 1. Preserve required evidence and identify remaining task-created fixtures/settings. Restore only changes covered by the cleanup authorization; report anything requiring separate data or external-action approval.
 2. Run the repo's non-destructive shutdown command for the authorized stack. Preserve persistent volumes and unrelated stacks. Inspect its effects first: a command named `down` is not automatically safe. Never substitute destroy, volume removal, or global pruning for ordinary release.
 3. Account separately for host-side servers: Compose shutdown does not stop Storybook or other host processes. Stop only resources included in the release scope, using their supported service control or exact owned process mechanism. Follow the executor tool's stopping constraints; do not misuse a hung-process kill tool for a healthy long-running server. Report a remaining process if no permitted stop mechanism is available.
-4. List browser pages and close only task-owned pages included in the release scope. If the browser tool requires one page to remain and that last page is in scope, navigate it to `about:blank`. Preserve unrelated tabs, shared Chrome, and the shared DevTools connection. Quit a dedicated task-owned browser/profile only when its ownership and release scope are established.
-5. Independently verify the scoped stack is stopped (and containers removed when the command promises removal), persistent volumes remain, scoped host servers are stopped, and scoped task pages are closed or blank. Verify temporary network changes are restored. Do not require a shared port to be globally unused when another legitimate service owns it.
+4. For Xcode work, delete the simulators, DerivedData folders, and clean worktrees that this task created once the work has merged or the user no longer needs the build. Copy evidence out of them first.
+5. List browser pages and close only task-owned pages included in the release scope. If the browser tool requires one page to remain and that last page is in scope, navigate it to `about:blank`. Preserve unrelated tabs, shared Chrome, and the shared DevTools connection. Quit a dedicated task-owned browser/profile only when its ownership and release scope are established.
+6. Independently verify the scoped stack is stopped (and containers removed when the command promises removal), persistent volumes remain, scoped host servers are stopped, and scoped task pages are closed or blank. Verify temporary network changes are restored. Do not require a shared port to be globally unused when another legitimate service owns it.
 
 **Complete when:** each scoped resource is verified released or explicitly reported as retained/blocked, with its reason. Partial cleanup is not a successful full release.
 
